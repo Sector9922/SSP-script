@@ -1,0 +1,830 @@
+-- SYSTEM SECURITY PANEL v1
+-- By: Redline core
+-- Mobile Executor Compatible
+-- Passive inspection only
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local lp = Players.LocalPlayer
+while not lp do
+    task.wait()
+    lp = Players.LocalPlayer
+end
+
+-- GUI parent: Executor UI or PlayerGui
+local guiParent
+
+if type(gethui) == "function" then
+    local ok, result = pcall(gethui)
+    if ok and result then
+        guiParent = result
+    end
+end
+
+if not guiParent then
+    guiParent = lp:WaitForChild("PlayerGui")
+end
+
+pcall(function()
+    local old = guiParent:FindFirstChild("SystemSecurityPanelUI")
+    if old then old:Destroy() end
+end)
+
+-- Game information
+local placeName = tostring(game.Name)
+local placeId = tostring(game.PlaceId)
+local placeVer = tostring(game.PlaceVersion)
+local creatorName = "Unknown"
+
+pcall(function()
+    local info = MarketplaceService:GetProductInfo(game.PlaceId)
+    if info.Name then
+        placeName = info.Name
+    end
+    if info.Creator and info.Creator.Name then
+        creatorName = info.Creator.Name
+    end
+end)
+
+-- Clipboard
+local function copyText(txt)
+    if type(txt) ~= "string" or txt == "" then
+        return false
+    end
+
+    if type(setclipboard) == "function" then
+        local ok = pcall(setclipboard, txt)
+        if ok then return true end
+    end
+
+    if type(toclipboard) == "function" then
+        local ok = pcall(toclipboard, txt)
+        if ok then return true end
+    end
+
+    return false
+end
+
+-- Detection keywords
+local guardKeywords = {
+    "anticheat", "anti_cheat", "anti-cheat",
+    "antiexploit", "anti_exploit", "detector",
+    "security", "guard", "shield", "watchdog",
+    "sanit", "verify", "validate", "kick",
+    "ban", "punish"
+}
+
+local commonNames = {
+    "animate", "camera", "control", "player",
+    "character", "client", "main", "local",
+    "ui", "gui", "hud", "menu", "sound",
+    "music", "chat"
+}
+
+local function isGuardKeyword(name)
+    local l = string.lower(name)
+
+    for _, kw in ipairs(guardKeywords) do
+        if string.find(l, kw, 1, true) then
+            return true
+        end
+    end
+
+    return false
+end
+
+local function isSuspiciousElement(name)
+    if type(name) ~= "string" or name == "" then
+        return false
+    end
+
+    if isGuardKeyword(name) then
+        return true
+    end
+
+    local l = string.lower(name)
+
+    for _, v in ipairs(commonNames) do
+        if l == v then
+            return false
+        end
+    end
+
+    if #name <= 4 then
+        return false
+    end
+
+    local digits, upper, lowerChars = 0, 0, 0
+
+    for i = 1, #name do
+        local b = string.byte(name, i)
+
+        if b >= 48 and b <= 57 then
+            digits = digits + 1
+        elseif b >= 65 and b <= 90 then
+            upper = upper + 1
+        elseif b >= 97 and b <= 122 then
+            lowerChars = lowerChars + 1
+        end
+    end
+
+    if #name >= 8 and digits >= 2
+        and upper >= 1 and lowerChars >= 1 then
+        return true
+    end
+
+    if #name >= 6 and digits >= math.ceil(#name * 0.6) then
+        return true
+    end
+
+    return false
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "SystemSecurityPanelUI"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = guiParent
+
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.fromOffset(600, 390)
+main.Position = UDim2.new(0.5, -300, 0.5, -195)
+main.BackgroundColor3 = Color3.fromRGB(5, 13, 28)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = gui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 12)
+mainCorner.Parent = main
+
+local scale = Instance.new("UIScale")
+scale.Parent = main
+
+local function updateScale()
+    local camera = Workspace.CurrentCamera
+    if not camera then return end
+
+    local size = camera.ViewportSize
+    local factor = math.min(
+        size.X / 620,
+        size.Y / 410,
+        1
+    )
+
+    scale.Scale = math.clamp(factor, 0.5, 1)
+end
+
+updateScale()
+
+if Workspace.CurrentCamera then
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
+
+-- UI helpers
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 7)
+    c.Parent = obj
+    return c
+end
+
+local function makeFrame(parent, size, pos, color, radius)
+    local f = Instance.new("Frame")
+    f.Size = size
+    f.Position = pos
+    f.BackgroundColor3 = color
+    f.BorderSizePixel = 0
+    f.Parent = parent
+
+    if radius then corner(f, radius) end
+    return f
+end
+
+local function makeLabel(parent, text, size, pos, textSize, color)
+    local l = Instance.new("TextLabel")
+    l.Size = size
+    l.Position = pos
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextColor3 = color or Color3.fromRGB(241,245,249)
+    l.TextSize = textSize or 13
+    l.Font = Enum.Font.SourceSansBold
+    l.Parent = parent
+    return l
+end
+
+local function makeButton(parent, text, size, pos, color)
+    local b = Instance.new("TextButton")
+    b.Size = size
+    b.Position = pos
+    b.BackgroundColor3 = color
+    b.BorderSizePixel = 0
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(255,255,255)
+    b.TextSize = 13
+    b.Font = Enum.Font.SourceSansBold
+    b.AutoButtonColor = true
+    b.Parent = parent
+    corner(b, 7)
+    return b
+end
+
+-- Header
+local top = makeFrame(
+    main,
+    UDim2.new(1,-20,0,48),
+    UDim2.fromOffset(10,10),
+    Color3.fromRGB(10,23,46),
+    8
+)
+
+local badge = makeLabel(
+    top, "X",
+    UDim2.fromOffset(28,28),
+    UDim2.fromOffset(10,10),
+    16,
+    Color3.fromRGB(56,189,248)
+)
+
+local titleLbl = makeLabel(
+    top, "System Security Panel v1",
+    UDim2.fromOffset(165,20),
+    UDim2.fromOffset(44,6),
+    13
+)
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+local subTitleLbl = makeLabel(
+    top, "By: Redline core",
+    UDim2.fromOffset(165,16),
+    UDim2.fromOffset(44,25),
+    11,
+    Color3.fromRGB(148,163,184)
+)
+subTitleLbl.Font = Enum.Font.SourceSans
+subTitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+local tab1 = makeButton(
+    top, "فحص الحماية",
+    UDim2.fromOffset(118,30),
+    UDim2.new(0,215,0.5,-15),
+    Color3.fromRGB(37,125,255)
+)
+
+local tab2 = makeButton(
+    top, "العناصر والـ Remotes",
+    UDim2.fromOffset(144,30),
+    UDim2.new(0,340,0.5,-15),
+    Color3.fromRGB(14,31,61)
+)
+
+local closeBtn = makeButton(
+    top, "X",
+    UDim2.fromOffset(30,30),
+    UDim2.new(1,-40,0.5,-15),
+    Color3.fromRGB(120,28,38)
+)
+
+-- Dragging
+local dragging = false
+local dragStart
+local startPos
+
+top.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+
+        main.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- Pages
+local p1 = Instance.new("Frame")
+p1.Size = UDim2.new(1,-20,1,-68)
+p1.Position = UDim2.fromOffset(10,58)
+p1.BackgroundTransparency = 1
+p1.Parent = main
+
+local p2 = p1:Clone()
+p2.Visible = false
+p2.Parent = main
+
+local function setTab(idx)
+    p1.Visible = idx == 1
+    p2.Visible = idx == 2
+
+    tab1.BackgroundColor3 = idx == 1
+        and Color3.fromRGB(37,125,255)
+        or Color3.fromRGB(14,31,61)
+
+    tab2.BackgroundColor3 = idx == 2
+        and Color3.fromRGB(37,125,255)
+        or Color3.fromRGB(14,31,61)
+end
+
+tab1.MouseButton1Click:Connect(function()
+    setTab(1)
+end)
+
+tab2.MouseButton1Click:Connect(function()
+    setTab(2)
+end)
+
+-- Hero
+local hero = makeFrame(
+    p1,
+    UDim2.new(1,0,0,62),
+    UDim2.fromOffset(0,0),
+    Color3.fromRGB(10,23,46),
+    8
+)
+
+local ratingLbl = makeLabel(
+    hero, "جاهز للفحص",
+    UDim2.new(0.65,-14,0,28),
+    UDim2.fromOffset(14,5),
+    16
+)
+
+local scoreLbl = makeLabel(
+    hero, "النقاط: 0",
+    UDim2.new(0.35,-18,0,28),
+    UDim2.new(0.65,0,0,5),
+    14,
+    Color3.fromRGB(56,189,248)
+)
+scoreLbl.TextXAlignment = Enum.TextXAlignment.Right
+
+local progBg = makeFrame(
+    hero,
+    UDim2.new(1,-28,0,7),
+    UDim2.new(0,14,1,-15),
+    Color3.fromRGB(5,13,28),
+    4
+)
+
+local progFill = makeFrame(
+    progBg,
+    UDim2.new(0.05,0,1,0),
+    UDim2.new(),
+    Color3.fromRGB(56,189,248),
+    4
+)
+
+-- Game information strip
+local mapBar = makeFrame(
+    p1,
+    UDim2.new(1,0,0,30),
+    UDim2.fromOffset(0,68),
+    Color3.fromRGB(14,31,61),
+    6
+)
+
+local mapNameLbl = makeLabel(
+    mapBar,
+    "الماب: " .. placeName,
+    UDim2.new(0.36,-8,1,0),
+    UDim2.fromOffset(8,0),
+    11
+)
+mapNameLbl.TextXAlignment = Enum.TextXAlignment.Left
+mapNameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+local mapIdLbl = makeLabel(
+    mapBar,
+    "PlaceId: " .. placeId,
+    UDim2.new(0.42,0,1,0),
+    UDim2.new(0.36,0,0,0),
+    11,
+    Color3.fromRGB(148,163,184)
+)
+mapIdLbl.TextXAlignment = Enum.TextXAlignment.Center
+
+local mapVerLbl = makeLabel(
+    mapBar,
+    "Ver: " .. placeVer,
+    UDim2.new(0.22,-8,1,0),
+    UDim2.new(0.78,0,0,0),
+    11,
+    Color3.fromRGB(148,163,184)
+)
+mapVerLbl.TextXAlignment = Enum.TextXAlignment.Right
+
+-- Counters
+local function makeBox(xScale, xOff, yPos, label, color)
+    local f = makeFrame(
+        p1,
+        UDim2.new(0.5,-5,0,44),
+        UDim2.new(xScale,xOff,0,yPos),
+        Color3.fromRGB(10,23,46),
+        7
+    )
+
+    local l = makeLabel(
+        f,label,
+        UDim2.new(0.7,-10,1,0),
+        UDim2.fromOffset(10,0),
+        13
+    )
+    l.TextXAlignment = Enum.TextXAlignment.Left
+
+    local v = makeLabel(
+        f,"0",
+        UDim2.new(0.3,-10,1,0),
+        UDim2.new(0.7,0,0,0),
+        16,color
+    )
+    v.TextXAlignment = Enum.TextXAlignment.Right
+
+    return v
+end
+
+local vRE = makeBox(0,0,106,"RemoteEvents",Color3.fromRGB(56,189,248))
+local vRF = makeBox(0.5,5,106,"RemoteFunctions",Color3.fromRGB(37,125,255))
+local vSCR = makeBox(0,0,157,"سكربتات مراقبة",Color3.fromRGB(248,113,113))
+local vFLD = makeBox(0.5,5,157,"مجلدات حماية",Color3.fromRGB(52,211,153))
+local vSUS = makeBox(0,0,208,"عناصر مشكوكة",Color3.fromRGB(250,204,21))
+local vTOT = makeBox(0.5,5,208,"إجمالي الشبكة",Color3.fromRGB(241,245,249))
+
+local scanBtn = makeButton(
+    p1,"إعادة الفحص",
+    UDim2.new(0.55,-5,0,36),
+    UDim2.new(0,0,1,-36),
+    Color3.fromRGB(37,125,255)
+)
+
+local copyBtn = makeButton(
+    p1,"نسخ التقرير",
+    UDim2.new(0.45,-5,0,36),
+    UDim2.new(0.55,5,1,-36),
+    Color3.fromRGB(14,31,61)
+)
+
+-- Second page
+local filterBar = makeFrame(
+    p2,
+    UDim2.new(1,0,0,42),
+    UDim2.fromOffset(0,0),
+    Color3.fromRGB(10,23,46),
+    7
+)
+
+local showAllBtn = makeButton(
+    p2,"الكل",
+    UDim2.fromOffset(74,28),
+    UDim2.fromOffset(10,7),
+    Color3.fromRGB(37,125,255)
+)
+showAllBtn.Parent = filterBar
+
+local showSusBtn = makeButton(
+    filterBar,"عناصر مشكوكة (0)",
+    UDim2.fromOffset(148,28),
+    UDim2.fromOffset(92,7),
+    Color3.fromRGB(14,31,61)
+)
+
+local itemsCountPill = makeLabel(
+    filterBar,"0 عنصر",
+    UDim2.fromOffset(104,26),
+    UDim2.new(1,-114,0.5,-13),
+    12,
+    Color3.fromRGB(56,189,248)
+)
+itemsCountPill.BackgroundColor3 = Color3.fromRGB(14,31,61)
+itemsCountPill.BackgroundTransparency = 0
+corner(itemsCountPill,6)
+
+local itemsCard = makeFrame(
+    p2,
+    UDim2.new(1,0,1,-92),
+    UDim2.fromOffset(0,48),
+    Color3.fromRGB(10,23,46),
+    7
+)
+
+local sideAccent = makeFrame(
+    itemsCard,
+    UDim2.fromOffset(4,0),
+    UDim2.fromOffset(8,8),
+    Color3.fromRGB(56,189,248),
+    3
+)
+sideAccent.Size = UDim2.new(0,4,1,-16)
+
+local colHeader = makeLabel(
+    itemsCard,
+    "  النوع / الاسم -> المسار الكامل في اللعبة",
+    UDim2.new(1,-24,0,22),
+    UDim2.fromOffset(18,6),
+    11,
+    Color3.fromRGB(148,163,184)
+)
+colHeader.BackgroundColor3 = Color3.fromRGB(14,31,61)
+colHeader.BackgroundTransparency = 0
+
+local listBox = makeLabel(
+    itemsCard,
+    "لا توجد عناصر معروضة.",
+    UDim2.new(1,-24,1,-34),
+    UDim2.fromOffset(18,30),
+    12
+)
+listBox.TextXAlignment = Enum.TextXAlignment.Left
+listBox.TextYAlignment = Enum.TextYAlignment.Top
+listBox.TextWrapped = true
+listBox.TextTruncate = Enum.TextTruncate.None
+
+local copyPathsBtn = makeButton(
+    p2,"نسخ مسارات العناصر المكتشفة",
+    UDim2.new(0.62,-5,0,36),
+    UDim2.new(0,0,1,-36),
+    Color3.fromRGB(37,125,255)
+)
+
+local tabRescanBtn = makeButton(
+    p2,"إعادة الفحص",
+    UDim2.new(0.38,-5,0,36),
+    UDim2.new(0.62,5,1,-36),
+    Color3.fromRGB(14,31,61)
+)
+
+-- Scan data
+local latestReport = ""
+local latestItems = {}
+local latestPathsText = ""
+local onlySuspicious = false
+
+local function renderItemsTab()
+    local filtered = {}
+
+    for _,it in ipairs(latestItems) do
+        if not onlySuspicious or it.isSuspicious then
+            table.insert(filtered,it)
+        end
+    end
+
+    itemsCountPill.Text = tostring(#filtered) .. " عنصر"
+
+    sideAccent.BackgroundColor3 = onlySuspicious
+        and Color3.fromRGB(250,204,21)
+        or Color3.fromRGB(56,189,248)
+
+    local lines = {}
+    local paths = {}
+
+    for i = 1,math.min(#filtered,13) do
+        local it = filtered[i]
+
+        table.insert(
+            lines,
+            "* [" .. it.kind .. "] " ..
+            it.name .. " -> " .. it.path
+        )
+    end
+
+    for _,it in ipairs(filtered) do
+        table.insert(paths,it.path)
+    end
+
+    latestPathsText = table.concat(paths,"\n")
+
+    listBox.Text = #lines > 0
+        and table.concat(lines,"\n")
+        or (onlySuspicious
+            and "لا توجد عناصر مشكوكة مرصودة."
+            or "لا توجد عناصر معروضة.")
+end
+
+showAllBtn.MouseButton1Click:Connect(function()
+    onlySuspicious = false
+
+    showAllBtn.BackgroundColor3 = Color3.fromRGB(37,125,255)
+    showSusBtn.BackgroundColor3 = Color3.fromRGB(14,31,61)
+
+    renderItemsTab()
+end)
+
+showSusBtn.MouseButton1Click:Connect(function()
+    onlySuspicious = true
+
+    showSusBtn.BackgroundColor3 = Color3.fromRGB(37,125,255)
+    showAllBtn.BackgroundColor3 = Color3.fromRGB(14,31,61)
+
+    renderItemsTab()
+end)
+
+-- Scan function
+local function runScan()
+    scanBtn.Text = "يفحص..."
+    tabRescanBtn.Text = "يفحص..."
+
+    local re,rf,scr,fld,sus = 0,0,0,0,0
+    local items = {}
+
+    for _,root in ipairs({ReplicatedStorage,Workspace}) do
+        local ok,desc = pcall(function()
+            return root:GetDescendants()
+        end)
+
+        if ok then
+            local limit = math.min(#desc,800)
+
+            for i = 1,limit do
+                local obj = desc[i]
+
+                pcall(function()
+                    local name = tostring(obj.Name)
+                    local path = tostring(obj:GetFullName())
+
+                    local kind
+                    local isSus = isSuspiciousElement(name)
+
+                    if obj:IsA("RemoteEvent") then
+                        re = re + 1
+                        kind = isSus and "SusRemote" or "RemoteEvent"
+
+                    elseif obj:IsA("RemoteFunction") then
+                        rf = rf + 1
+                        kind = isSus and "SusFunction" or "RemoteFunction"
+
+                    elseif obj:IsA("LocalScript") then
+                        local isGuard = isGuardKeyword(name)
+
+                        if isGuard or isSus then
+                            scr = scr + 1
+                            kind = isSus and "SusScript" or "GuardScript"
+                        end
+
+                    elseif obj:IsA("Folder") then
+                        local isGuard = isGuardKeyword(name)
+
+                        if isGuard or isSus then
+                            fld = fld + 1
+                            kind = isSus and "SusFolder" or "GuardFolder"
+                        end
+                    end
+
+                    if kind then
+                        if isSus then
+                            sus = sus + 1
+                        end
+
+                        if #items < 60 then
+                            table.insert(items,{
+                                kind = kind,
+                                name = name,
+                                path = path,
+                                isSuspicious = isSus
+                            })
+                        end
+                    end
+                end)
+            end
+        end
+    end
+
+    local total = re + rf
+
+    local score = math.min(
+        (total >= 25 and 2 or (total >= 8 and 1 or 0))
+        + math.min(scr * 2,4)
+        + math.min(fld,2)
+        + math.min(sus * 2,4),
+        10
+    )
+
+    local rating = score >= 6 and "قوية"
+        or (score >= 3 and "متوسطة" or "ضعيفة")
+
+    local col = score >= 6
+        and Color3.fromRGB(34,197,94)
+        or (score >= 3
+            and Color3.fromRGB(245,158,11)
+            or Color3.fromRGB(239,68,68))
+
+    latestItems = items
+
+    latestReport =
+        "اسم الماب: " .. placeName ..
+        "\nPlaceId: " .. placeId ..
+        "\nPlaceVersion: " .. placeVer ..
+        "\nCreator: " .. creatorName ..
+        "\nالحماية: " .. rating ..
+        " (" .. tostring(score) .. "/10)" ..
+        "\nRemoteEvents: " .. re ..
+        "\nRemoteFunctions: " .. rf ..
+        "\nسكربتات مراقبة: " .. scr ..
+        "\nمجلدات حماية: " .. fld ..
+        "\nعناصر مشكوكة: " .. sus ..
+        "\nإجمالي الشبكة: " .. total
+
+    ratingLbl.Text = "الحماية: " .. rating
+    ratingLbl.TextColor3 = col
+
+    scoreLbl.Text = "النقاط: " .. tostring(score)
+    scoreLbl.TextColor3 = col
+
+    progFill.BackgroundColor3 = col
+    progFill.Size = UDim2.new(
+        math.clamp(score / 10,0.05,1),
+        0,1,0
+    )
+
+    vRE.Text = tostring(re)
+    vRF.Text = tostring(rf)
+    vSCR.Text = tostring(scr)
+    vFLD.Text = tostring(fld)
+    vSUS.Text = tostring(sus)
+    vTOT.Text = tostring(total)
+
+    showSusBtn.Text = "عناصر مشكوكة (" .. sus .. ")"
+
+    renderItemsTab()
+
+    scanBtn.Text = "إعادة الفحص"
+    tabRescanBtn.Text = "إعادة الفحص"
+end
+
+local function safeScan()
+    local ok,err = pcall(runScan)
+
+    if not ok then
+        ratingLbl.Text = "حدث خطأ أثناء الفحص"
+        ratingLbl.TextColor3 = Color3.fromRGB(239,68,68)
+
+        scanBtn.Text = "إعادة الفحص"
+        tabRescanBtn.Text = "إعادة الفحص"
+
+        warn("[Security Panel] " .. tostring(err))
+    end
+end
+
+scanBtn.MouseButton1Click:Connect(safeScan)
+tabRescanBtn.MouseButton1Click:Connect(safeScan)
+
+copyBtn.MouseButton1Click:Connect(function()
+    if copyText(latestReport) then
+        copyBtn.Text = "تم النسخ"
+        task.delay(2,function()
+            if copyBtn.Parent then
+                copyBtn.Text = "نسخ التقرير"
+            end
+        end)
+    end
+end)
+
+copyPathsBtn.MouseButton1Click:Connect(function()
+    if copyText(latestPathsText) then
+        copyPathsBtn.Text = "تم نسخ المسارات"
+
+        task.delay(2,function()
+            if copyPathsBtn.Parent then
+                copyPathsBtn.Text = "نسخ مسارات العناصر المكتشفة"
+            end
+        end)
+    end
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+-- Initial scan
+safeScan()
+
+print("[System Security Panel v1] By: Redline core - Loaded successfully")
