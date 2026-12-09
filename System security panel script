@@ -248,17 +248,17 @@ local top = makeFrame(
 )
 
 local badge = makeLabel(
-    top, "X",
-    UDim2.fromOffset(28,28),
-    UDim2.fromOffset(10,10),
-    16,
+    top, "SSP",
+    UDim2.fromOffset(36,28),
+    UDim2.fromOffset(8,10),
+    13,
     Color3.fromRGB(56,189,248)
 )
 
 local titleLbl = makeLabel(
     top, "System Security Panel v1",
     UDim2.fromOffset(165,20),
-    UDim2.fromOffset(44,6),
+    UDim2.fromOffset(48,6),
     13
 )
 titleLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -266,7 +266,7 @@ titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 local subTitleLbl = makeLabel(
     top, "By: Redline core",
     UDim2.fromOffset(165,16),
-    UDim2.fromOffset(44,25),
+    UDim2.fromOffset(48,25),
     11,
     Color3.fromRGB(148,163,184)
 )
